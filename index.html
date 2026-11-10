@@ -168,7 +168,7 @@
     <div class="row1">
       <div>
         <h1>🔥 Baldoria — Autocontrollo HACCP</h1>
-        <div class="sub" style="opacity:.85;">versione 3.7 · rimossa stazione di stampa CT221D e Bluetooth · 19/10/2026</div>
+        <div class="sub" style="opacity:.85;">versione 3.8 · amministratori sempre collegati · 10/11/2026</div>
         <div class="sub" id="todayLabel"></div>
       </div>
       <div style="display:flex;align-items:center;gap:8px;">
@@ -967,11 +967,15 @@ function leggiSessioneValida(){
   const raw = LS.get(SESSION_KEY);
   if(!raw || raw.indexOf("|")<0) return null; // vecchio formato o assente: richiede PIN
   const [id, ts] = raw.split("|");
+  // Gli amministratori restano collegati finché non escono loro (nessuna scadenza)
+  const op = (config.operatori||[]).find(o=>o.id===id);
+  if(op && op.attivo && op.ruolo==="admin") return id;
   if(Date.now() - parseInt(ts,10) > RIPRESA_RELOAD_MS) return null;
   return id;
 }
 function logoutAutomatico(){
   if(!currentOperatorId) return; // già alla schermata di accesso
+  if(isAdmin()) return;          // gli amministratori restano collegati finché non escono loro
   try{ $overlay.innerHTML = ""; }catch(e){}
   LS.remove(SESSION_KEY);
   currentOperatorId = null;
@@ -1008,7 +1012,7 @@ function avviaSicurezzaSessione(){
     }
   });
   window.addEventListener("pagehide", ()=>{
-    if(Date.now() - ultimoFilePicker >= GRACE_FOTO_MS) LS.remove(SESSION_KEY);
+    if(Date.now() - ultimoFilePicker >= GRACE_FOTO_MS && !isAdmin()) LS.remove(SESSION_KEY);
   });
   // Inattività prolungata
   setInterval(()=>{
@@ -1034,7 +1038,7 @@ function renderLoginGate(){
     $main.innerHTML = `
       <div class="card">
         <h2>🔒 Accesso operatore</h2>
-        <p class="muted">Inserisci il tuo PIN personale per continuare. Per sicurezza l'accesso si chiude da solo quando l'iPad va in standby o resta inutilizzato.</p>
+        <p class="muted">Inserisci il tuo PIN personale per continuare. Per sicurezza l'accesso degli operatori si chiude da solo quando l'iPad va in standby o resta inutilizzato; quello degli amministratori resta aperto finché non esci.</p>
         <label class="field">PIN</label><input type="password" inputmode="numeric" maxlength="6" id="loginPin" placeholder="••••">
         <div id="loginError" style="color:var(--red);font-size:13px;margin-top:6px;"></div>
         <div class="rowbtns"><button class="btn block" onclick="tentaLogin()">Accedi</button></div>
@@ -6349,7 +6353,7 @@ function openOfflineInfo(){
     ${n>0? `<div class="rowbtns"><button class="btn block" onclick="flushPendingSync().then(()=>{closeSheet();toast('🔄 Sincronizzazione tentata');})">🔄 Riprova ora</button></div>`:""}
   `);
 }
-const APP_VERSION = "3.7";
+const APP_VERSION = "3.8";
 async function checkForNewVersion(silentReloadIfChanged){
   try{
     const url = location.href.split("?")[0].split("#")[0] + "?_v=" + Date.now();
