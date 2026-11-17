@@ -168,7 +168,7 @@
     <div class="row1">
       <div>
         <h1>🔥 Baldoria — Autocontrollo HACCP</h1>
-        <div class="sub" style="opacity:.85;">versione 3.8 · amministratori sempre collegati · 10/11/2026</div>
+        <div class="sub" style="opacity:.85;">versione 3.9 · etichette 10x15 cm · 17/11/2026</div>
         <div class="sub" id="todayLabel"></div>
       </div>
       <div style="display:flex;align-items:center;gap:8px;">
@@ -5908,21 +5908,21 @@ function stampaEtichetta(prodId){
   const iframe = document.createElement("iframe");
   iframe.id = "printFrame";
   // Dimensioni reali dell'etichetta, fuori dallo schermo: alcuni browser (iPad/Safari) non stampano un iframe a 0x0 nascosto
-  iframe.style.cssText = "position:fixed;left:-10000px;top:0;width:50mm;height:30mm;border:0;";
+  iframe.style.cssText = "position:fixed;left:-10000px;top:0;width:100mm;height:150mm;border:0;";
   document.body.appendChild(iframe);
   const doc = iframe.contentWindow.document;
   doc.open();
-  // Etichetta 5 x 3 cm (50 x 30 mm): pagina e contenuto dimensionati in millimetri.
+  // Etichetta 10 x 15 cm (100 x 150 mm, verticale): pagina e contenuto dimensionati in millimetri.
   // Il testo si rimpicciolisce da solo se lotto/nome sono lunghi, così resta sempre tutto dentro l'etichetta.
   doc.write(`<!DOCTYPE html><html lang="it"><head><meta charset="UTF-8"><title>Etichetta</title>
   <style>
-  @page{size:50mm 30mm;margin:0;}
-  html,body{margin:0;padding:0;width:50mm;height:30mm;overflow:hidden;}
+  @page{size:100mm 150mm;margin:0;}
+  html,body{margin:0;padding:0;width:100mm;height:150mm;overflow:hidden;}
   body{font-family:Arial,sans-serif;color:#000;}
-  .lab{box-sizing:border-box;width:50mm;height:30mm;padding:1.5mm;overflow:hidden;font-size:6.5pt;line-height:1.15;page-break-after:avoid;page-break-inside:avoid;}
-  .abb{display:inline-block;font-size:.85em;font-weight:bold;border:.2mm solid #000;border-radius:.8mm;padding:0 1mm;margin-bottom:.4mm;}
-  .n{font-size:1.5em;font-weight:bold;line-height:1.1;margin-bottom:.5mm;word-break:break-word;}
-  .r{margin-bottom:.2mm;word-break:break-word;}
+  .lab{box-sizing:border-box;width:100mm;height:150mm;padding:6mm;overflow:hidden;font-size:16pt;line-height:1.25;page-break-after:avoid;page-break-inside:avoid;}
+  .abb{display:inline-block;font-size:.85em;font-weight:bold;border:.4mm solid #000;border-radius:1.5mm;padding:.5mm 2mm;margin-bottom:3mm;}
+  .n{font-size:2em;font-weight:bold;line-height:1.1;margin-bottom:5mm;word-break:break-word;}
+  .r{margin-bottom:3mm;word-break:break-word;}
   </style></head><body>
   <div class="lab" id="lab">
     ${p.abbattuto? `<div class="abb">❄️ ABBATTUTO${p.abbattimento? ' — '+(p.abbattimento.tipo==='negativo'?'negativo':'positivo'):''}</div>`:""}
@@ -5934,8 +5934,8 @@ function stampaEtichetta(prodId){
   </div>
   <script>
   (function(){
-    var b = document.getElementById('lab'), fs = 6.5;
-    while(b.scrollHeight > b.clientHeight + 1 && fs > 3.5){ fs -= 0.25; b.style.fontSize = fs + 'pt'; }
+    var b = document.getElementById('lab'), fs = 16;
+    while(b.scrollHeight > b.clientHeight + 1 && fs > 6){ fs -= 0.5; b.style.fontSize = fs + 'pt'; }
   })();
   <\/script>
   </body></html>`);
@@ -6353,7 +6353,7 @@ function openOfflineInfo(){
     ${n>0? `<div class="rowbtns"><button class="btn block" onclick="flushPendingSync().then(()=>{closeSheet();toast('🔄 Sincronizzazione tentata');})">🔄 Riprova ora</button></div>`:""}
   `);
 }
-const APP_VERSION = "3.8";
+const APP_VERSION = "3.9";
 async function checkForNewVersion(silentReloadIfChanged){
   try{
     const url = location.href.split("?")[0].split("#")[0] + "?_v=" + Date.now();
