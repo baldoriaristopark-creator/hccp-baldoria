@@ -168,7 +168,7 @@
     <div class="row1">
       <div>
         <h1>🔥 Baldoria — Autocontrollo HACCP</h1>
-        <div class="sub" style="opacity:.85;">versione 4.0 · aggiungi prodotto alla ricetta · 28/11/2026</div>
+        <div class="sub" style="opacity:.85;">versione 4.1 · pulsante aggiungi alla ricetta nei lotti · 28/11/2026</div>
         <div class="sub" id="todayLabel"></div>
       </div>
       <div style="display:flex;align-items:center;gap:8px;">
@@ -3451,6 +3451,7 @@ function openProduzioneDetail(id){
   const p = logs.produzione.find(x=>x.id===id);
   const momaEsiste = p.momaId && logs.moma.some(m=>m.id===p.momaId);
   openSheet(p.prodotto, `
+    ${window._produzioneSelectContext? `<button class="btn block" style="margin-bottom:10px;" onclick="usaArticoloPerComposizione('${id}')">➕ Aggiungi alla ricetta</button>` : ''}
     ${p.semilavorato? `<div class="card" style="padding:11px;background:var(--yellow-pale);border:none;margin-bottom:10px;">
       <div style="font-weight:800;font-size:13px;">🏷️ Preparato internamente</div>
       <div class="muted" style="font-size:12px;margin-top:4px;">Ottenuto da ${(p.origineLotti||[]).length} ingrediente/i tracciati.</div>
@@ -6357,7 +6358,7 @@ function openOfflineInfo(){
     ${n>0? `<div class="rowbtns"><button class="btn block" onclick="flushPendingSync().then(()=>{closeSheet();toast('🔄 Sincronizzazione tentata');})">🔄 Riprova ora</button></div>`:""}
   `);
 }
-const APP_VERSION = "4.0";
+const APP_VERSION = "4.1";
 async function checkForNewVersion(silentReloadIfChanged){
   try{
     const url = location.href.split("?")[0].split("#")[0] + "?_v=" + Date.now();
