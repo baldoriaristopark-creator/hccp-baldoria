@@ -168,7 +168,7 @@
     <div class="row1">
       <div>
         <h1>🔥 Baldoria — Autocontrollo HACCP</h1>
-        <div class="sub" style="opacity:.85;">versione 3.9 · etichette 10x15 cm · 17/11/2026</div>
+        <div class="sub" style="opacity:.85;">versione 4.0 · aggiungi prodotto alla ricetta · 28/11/2026</div>
         <div class="sub" id="todayLabel"></div>
       </div>
       <div style="display:flex;align-items:center;gap:8px;">
@@ -3225,7 +3225,8 @@ function renderProduzione(){
       <div class="card-head"><h2>Registro articoli e tracciabilità lotti (P1)</h2><div style="display:flex;gap:6px;">${printBtn('produzione', meseExportProduzione)}${saveBtn('produzione', meseExportProduzione)}</div></div>
       ${window._produzioneSelectContext? `<div class="card" style="padding:11px;background:var(--green-pale);border:none;margin-bottom:10px;">
         <div style="font-weight:800;font-size:13px;">🔍 Stai cercando un lotto da collegare alla ricetta in sospeso</div>
-        <p class="muted" style="margin:4px 0 8px;font-size:12px;">Trova l'articolo giusto e tocca "✅ Usa questo lotto" per riportarlo automaticamente alla composizione, oppure annulla per tornarci senza scegliere.</p>
+        <p class="muted" style="margin:4px 0 8px;font-size:12px;">Trova l'articolo giusto e tocca "➕ Aggiungi alla ricetta" per riportarlo automaticamente alla composizione, oppure annulla per tornarci senza scegliere.</p>
+        <button class="btn block" style="margin-bottom:6px;" onclick="openProduzioneForm(window._componiDraft && window._produzioneSelectContext && window._componiDraft.ingredienti[window._produzioneSelectContext.ingredienteIndex] ? window._componiDraft.ingredienti[window._produzioneSelectContext.ingredienteIndex].ingrediente : '')">➕ Aggiungi nuovo prodotto e collegalo alla ricetta</button>
         <button class="iconbtn" onclick="annullaSelezioneArticolo()">✕ Annulla e torna alla ricetta</button>
       </div>` : ''}
       <p class="muted">Solo articoli ricevuti da fornitore (bolle in "Matrici in ingresso"). I preparati interni (semilavorati) si trovano ora nella scheda di ogni singola ricetta, sezione "🔍 Tracciabilità". Scadenza calcolata a 7 giorni dalla consegna (2 anni per gli articoli a lunga conservazione riconosciuti automaticamente) — modificabile per ogni prodotto.</p>
@@ -3361,14 +3362,14 @@ function produzioneListHtml(query){
   }
   if(!sorted.length) return `<div class="empty">
     ${q||dateFiltroProduzione||fornitoreFiltroProduzione||statoFiltroProduzione? `Nessun prodotto trovato.` : "Nessun prodotto in produzione al momento."}
-    ${q? `<div class="rowbtns"><button class="btn secondary block" onclick="openProduzioneForm('${q.replace(/'/g,"\\'")}')">+ Aggiungi "${esc(q)}" come nuovo prodotto</button></div>` : ''}
+    ${q? `<div class="rowbtns"><button class="btn secondary block" onclick="openProduzioneForm('${q.replace(/'/g,"\\'")}')">+ Aggiungi "${esc(q)}" come nuovo prodotto${window._produzioneSelectContext? ' e collegalo alla ricetta':''}</button></div>` : ''}
   </div>`;
   return sorted.map(p=>`
     <div class="logrow" onclick="openProduzioneDetail('${p.id}')" style="cursor:pointer;">
       <div>
         <div class="val">${p.lungaConservazione? '🗄️ ':''}${p.prodotto}</div>
         <div class="meta">Lotto: ${p.lotto||'—'} · ${p.fornitore} · consegna ${fmtDate(p.dataConsegna)} · ${p.esaurito? `esaurito il ${fmtDate(p.dataEsaurimento)}` : `scade il ${fmtDate(p.dataScadenza)}`}</div>
-        ${window._produzioneSelectContext? `<button class="btn secondary" style="margin-top:6px;padding:6px 10px;font-size:12px;" onclick="event.stopPropagation();usaArticoloPerComposizione('${p.id}')">✅ Usa questo lotto per la ricetta</button>` : ''}
+        ${window._produzioneSelectContext? `<button class="btn secondary" style="margin-top:6px;padding:6px 10px;font-size:12px;" onclick="event.stopPropagation();usaArticoloPerComposizione('${p.id}')">➕ Aggiungi alla ricetta</button>` : ''}
       </div>
       <span class="chip ${statusOf(p)}">${statusLabel(p)}</span>
     </div>`).join("");
@@ -3424,8 +3425,9 @@ function openProduzioneForm(nomePrecompilato){
 async function saveProduzioneManuale(){
   const prodotto = document.getElementById("pzNome").value.trim();
   if(!prodotto){ toast("Inserisci il nome del prodotto"); return; }
+  const nuovoId = uid();
   logs.produzione.push({
-    id: uid(),
+    id: nuovoId,
     prodotto,
     lotto: document.getElementById("pzLotto").value.trim(),
     fornitore: document.getElementById("pzFornitore").value.trim(),
@@ -3441,6 +3443,8 @@ async function saveProduzioneManuale(){
   saveLog("produzione").catch(()=>toast("⚠️ Errore di salvataggio, controlla la connessione"));
   toast("Prodotto aggiunto al registro");
   activeTab="produzione"; closeSheet();
+  // Se stavi cercando un lotto per una ricetta in sospeso, il nuovo prodotto viene collegato e si torna alla ricetta
+  if(window._produzioneSelectContext && window._componiDraft){ usaArticoloPerComposizione(nuovoId); }
 }
 
 function openProduzioneDetail(id){
@@ -6353,7 +6357,7 @@ function openOfflineInfo(){
     ${n>0? `<div class="rowbtns"><button class="btn block" onclick="flushPendingSync().then(()=>{closeSheet();toast('🔄 Sincronizzazione tentata');})">🔄 Riprova ora</button></div>`:""}
   `);
 }
-const APP_VERSION = "3.9";
+const APP_VERSION = "4.0";
 async function checkForNewVersion(silentReloadIfChanged){
   try{
     const url = location.href.split("?")[0].split("#")[0] + "?_v=" + Date.now();
