@@ -168,7 +168,7 @@
     <div class="row1">
       <div>
         <h1>🔥 Baldoria — Autocontrollo HACCP</h1>
-        <div class="sub" style="opacity:.85;">versione 4.1 · pulsante aggiungi alla ricetta nei lotti · 28/11/2026</div>
+        <div class="sub" style="opacity:.85;">versione 4.2 · olio friggitrici Mod. OF · 02/12/2026</div>
         <div class="sub" id="todayLabel"></div>
       </div>
       <div style="display:flex;align-items:center;gap:8px;">
@@ -473,7 +473,7 @@ const MONTHS = ["GEN","FEB","MAR","APR","MAG","GIU","LUG","AGO","SET","OTT","NOV
 const WEEKDAY_LOCALE = ["Domenica","Lunedì","Martedì","Mercoledì","Giovedì","Venerdì","Sabato"];
 
 let config = null;
-let logs = { temperature: [], sanificazione: [], moma: [], coai: [], noco: [], produzione: [], composizioni: [], ordini: [] };
+let logs = { temperature: [], sanificazione: [], moma: [], coai: [], noco: [], produzione: [], composizioni: [], ordini: [], olio: [] };
 let activeTab = "home";
 let lastOperator = "";
 let timers = [];
@@ -876,7 +876,7 @@ async function loadAll(){
     loadFailures.config = !(e && e.message==="not found"); // "not found" = prima volta, è normale
   }
 
-  for(const key of ["temperature","sanificazione","moma","coai","noco","produzione","composizioni","ordini"]){
+  for(const key of ["temperature","sanificazione","moma","coai","noco","produzione","composizioni","ordini","olio"]){
     try{
       const r = await DB.get("log-"+key, true);
       logs[key] = r ? JSON.parse(r.value) : [];
@@ -1638,7 +1638,7 @@ function stopAlarmSound(){
 }
 
 // ---------- TABS ----------
-const HACCP_GROUP_IDS = ["temperature","sanificazione","moma","produzione","ricette","coai","noco"];
+const HACCP_GROUP_IDS = ["temperature","sanificazione","moma","produzione","ricette","coai","olio","noco"];
 const TABS = [
   {id:"home", label:"🏠 Home"},
   {id:"haccp", label:"📋 HACCP"},
@@ -1668,6 +1668,7 @@ function renderHaccpMenu(){
     {id:"produzione", label:"📦 Articoli / Lotti", desc:"Tracciabilità lotti e scadenze"},
     {id:"ricette", label:"🧾 Ricette (Schede di produzione)", desc:"Composizioni, ingredienti e abbattimento"},
     {id:"coai", label:"🐭 Infestanti", desc:"Controllo settimanale (COAI)"},
+    {id:"olio", label:"🍟 Olio friggitrici", desc:"Sostituzione olio, 4 friggitrici (Mod. OF)"},
     {id:"noco", label:"⚠️ Non conformità", desc:"Verbali e azioni correttive"},
   ];
   $main.innerHTML = `
@@ -1714,6 +1715,7 @@ function render(){
   else if(activeTab==="produzione") renderProduzione();
   else if(activeTab==="ricette") renderRicette();
   else if(activeTab==="coai") renderCoai();
+  else if(activeTab==="olio") renderOlio();
   else if(activeTab==="noco") renderNoco();
   else if(activeTab==="ordini") renderOrdini();
   else if(activeTab==="turni") renderTurni();
@@ -1825,6 +1827,7 @@ let meseExportProduzione = todayISO().slice(0,7);
 let meseExportMoma = todayISO().slice(0,7);
 let meseExportRicette = todayISO().slice(0,7);
 let meseExportCoai = todayISO().slice(0,7);
+let meseExportOlio = todayISO().slice(0,7);
 let meseExportNoco = todayISO().slice(0,7);
 let dateFiltroProduzione = "";
 let fornitoreFiltroProduzione = "";
@@ -4317,6 +4320,98 @@ async function deleteComposizione(id){
   saveLog("composizioni").catch(()=>toast("⚠️ Errore di salvataggio, controlla la connessione"));
 }
 
+// ---------- OLIO FRIGGITRICI (Mod. OF) ----------
+const FRIGGITRICI = [1,2,3,4];
+function olioTabellaHtml(rows){
+  const righe = [...rows].sort((a,b)=>(a.data+(a.friggitrice||"")).localeCompare(b.data+(b.friggitrice||"")))
+    .map(o=>[fmtDate(o.data), "Friggitrice n. "+esc(o.friggitrice), esc(o.operatore)]);
+  return tbl(["Data","Sostituzione olio friggitrice n.","Firma del controllore"], righe)
+    + `<p style="margin-top:14px;font-weight:bold;">OGNI VOLTA CHE SI SOSTITUISCE L'OLIO SI PROCEDE ALLA PULIZIA DEL FILTRO E DELLA VASCA.</p>`;
+}
+function olioUltima(n){
+  return logs.olio.filter(o=>String(o.friggitrice)===String(n)).sort((a,b)=>b.data.localeCompare(a.data))[0] || null;
+}
+function renderOlio(){
+  const history = [...logs.olio].sort((a,b)=>(b.data+b.id).localeCompare(a.data+a.id)).slice(0,15);
+  const oggi = new Date(todayISO());
+  $main.innerHTML = `
+    <div class="card">
+      <div class="card-head"><h2>🍟 Scheda monitoraggio friggitrici (Mod. OF)</h2><div style="display:flex;gap:6px;">${printBtn('olio', meseExportOlio)}${saveBtn('olio', meseExportOlio)}</div></div>
+      <p class="muted">Registra ogni sostituzione dell'olio. Ogni volta che si sostituisce l'olio si procede alla pulizia del filtro e della vasca.</p>
+      ${FRIGGITRICI.map(n=>{
+        const u = olioUltima(n);
+        const giorni = u ? Math.round((oggi - new Date(u.data))/86400000) : null;
+        return `<div class="logrow"><div>
+          <div class="val">Friggitrice n. ${n}</div>
+          <div class="meta">${u ? `Ultima sostituzione: ${fmtDate(u.data)} (${giorni===0?'oggi':giorni+' gg fa'}) · ${esc(u.operatore)}` : 'Nessuna sostituzione registrata'}</div>
+        </div><button class="btn secondary" style="padding:8px 12px;" onclick="openOlioForm(${n})">🛢️ Sostituito</button></div>`;
+      }).join("")}
+    </div>
+    <div class="card">
+      <h2>Ultime sostituzioni</h2>
+      ${history.length? history.map(o=>`
+        <div class="logrow" onclick="openOlioDetail('${o.id}')" style="cursor:pointer;"><div>
+          <div class="val">${fmtDate(o.data)} · Friggitrice n. ${esc(o.friggitrice)}</div>
+          <div class="meta">Firma controllore: ${esc(o.operatore)}</div>
+        </div><span class="muted">✏️</span></div>`).join("") : `<div class="empty">Nessuna sostituzione registrata ancora.</div>`}
+    </div>`;
+}
+function openOlioForm(n){
+  openSheet("Sostituzione olio — Mod. OF", `
+    <label class="field">Friggitrice n.</label>
+    <select id="olioFr">${FRIGGITRICI.map(x=>`<option value="${x}" ${String(x)===String(n)?'selected':''}>Friggitrice ${x}</option>`).join("")}</select>
+    <label class="field">Data sostituzione olio</label><input type="date" id="olioData" value="${todayISO()}">
+    <label class="field">Firma del controllore</label><input type="text" id="olioOp" value="${esc(lastOperator)}">
+    <label style="display:flex;align-items:flex-start;gap:8px;margin:12px 0;font-size:13px;cursor:pointer;">
+      <input type="checkbox" id="olioPulizia" style="margin-top:3px;"> Ho pulito il filtro e la vasca (obbligatorio a ogni sostituzione dell'olio)
+    </label>
+    <div class="rowbtns"><button class="btn block" onclick="saveOlio()">Salva sostituzione</button></div>
+  `);
+}
+async function saveOlio(){
+  const fr = document.getElementById("olioFr").value;
+  const data = document.getElementById("olioData").value;
+  const op = document.getElementById("olioOp").value.trim();
+  if(!data){ toast("Inserisci la data"); return; }
+  if(!op){ toast("Inserisci la firma del controllore"); return; }
+  if(!document.getElementById("olioPulizia").checked){ toast("Conferma la pulizia di filtro e vasca"); return; }
+  logs.olio.push({id:uid(), data, friggitrice:fr, operatore:op, filtroVascaPuliti:true});
+  saveLog("olio").catch(()=>toast("⚠️ Errore di salvataggio, controlla la connessione"));
+  saveOperator(op).catch(()=>{});
+  toast("Sostituzione olio registrata ✅");
+  activeTab="olio"; closeSheet();
+}
+function openOlioDetail(id){
+  const o = logs.olio.find(x=>x.id===id);
+  if(!o) return;
+  openSheet(`Sostituzione olio — ${fmtDate(o.data)}`, `
+    <label class="field">Friggitrice n.</label>
+    <select id="odFr">${FRIGGITRICI.map(x=>`<option value="${x}" ${String(x)===String(o.friggitrice)?'selected':''}>Friggitrice ${x}</option>`).join("")}</select>
+    <label class="field">Data</label><input type="date" id="odData" value="${o.data}">
+    <label class="field">Firma del controllore</label><input type="text" id="odOp" value="${esc(o.operatore)}">
+    <div class="rowbtns">
+      <button class="btn block" onclick="editOlio('${id}')">Salva modifiche</button>
+      <button class="btn danger" onclick="deleteOlio('${id}')">Elimina registrazione</button>
+    </div>
+  `);
+}
+async function editOlio(id){
+  const o = logs.olio.find(x=>x.id===id);
+  const op = document.getElementById("odOp").value.trim();
+  const data = document.getElementById("odData").value;
+  if(!op || !data){ toast("Inserisci data e firma"); return; }
+  o.friggitrice = document.getElementById("odFr").value; o.data = data; o.operatore = op;
+  saveLog("olio").catch(()=>toast("⚠️ Errore di salvataggio, controlla la connessione"));
+  toast("Registrazione aggiornata");
+  activeTab="olio"; closeSheet();
+}
+async function deleteOlio(id){
+  logs.olio = logs.olio.filter(x=>x.id!==id);
+  saveLog("olio").catch(()=>toast("⚠️ Errore di salvataggio, controlla la connessione"));
+  toast("Registrazione eliminata");
+  activeTab="olio"; closeSheet();
+}
+
 // ---------- COAI ----------
 const COAI_ITEMS = ["Escrementi di roditori","Blatte, ooteche","Esuvie – spoglie – resti artropodi","Ragnatele","Materiale non attinente all'attività","Crepe – buchi – spazi inaccessibili"];
 function renderCoai(){
@@ -5196,6 +5291,7 @@ function renderImpostazioni(){
         <button class="iconbtn" onclick="exportCsv('sanificazione')">Sanificazione</button>
         <button class="iconbtn" onclick="exportCsv('moma')">MOMA</button>
         <button class="iconbtn" onclick="exportCsv('coai')">COAI</button>
+        <button class="iconbtn" onclick="exportCsv('olio')">Olio friggitrici</button>
         <button class="iconbtn" onclick="exportCsv('noco')">NOCO</button>
         <button class="iconbtn" onclick="exportCsv('produzione')">Articoli / Lotti</button>
         <button class="iconbtn" onclick="exportCsv('composizioni')">Schede di produzione / Composizioni</button>
@@ -5258,6 +5354,7 @@ function renderImpostazioni(){
         <button class="printbtn" onclick="printScheda('sanificazione')">🖨️ Sanificazione</button>
         <button class="printbtn" onclick="printScheda('moma')">🖨️ MOMA</button>
         <button class="printbtn" onclick="printScheda('coai')">🖨️ Infestanti</button>
+        <button class="printbtn" onclick="printScheda('olio')">🖨️ Olio friggitrici</button>
         <button class="printbtn" onclick="printScheda('noco')">🖨️ NOCO</button>
         <button class="printbtn" onclick="printScheda('produzione')">🖨️ Articoli / Lotti</button>
         <button class="printbtn" onclick="printScheda('ricette')">🖨️ Schede di produzione</button>
@@ -5543,6 +5640,9 @@ function buildSchedaContent(kind, mese){
         Object.entries(c.checks||{}).map(([k,v])=>`${esc(k)}: ${v==="assente"? `<span class="ok">assente</span>`:`<span class="bad">PRESENZA</span>`}`).join("<br>"),
         esc(c.operatore)]);
     body = tbl(["Data","Zona","Verifiche","Operatore"], rows);
+  } else if(kind==="olio"){
+    title = "Scheda monitoraggio friggitrice (Mod. OF)";
+    body = olioTabellaHtml(logs.olio.filter(inMonth));
   } else if(kind==="noco"){
     title = "Verbali di non conformità (NOCO)";
     const rows = logs.noco.filter(inMonth).sort((a,b)=>a.data.localeCompare(b.data))
@@ -5766,6 +5866,9 @@ function schedaBody(kind){
           Object.entries(c.checks||{}).map(([k,v])=>`${esc(k)}: ${v==="assente"? `<span class="ok">assente</span>`:`<span class="bad">PRESENZA</span>`}`).join("<br>"),
           esc(c.operatore)]));
   }
+  if(kind==="olio"){
+    return olioTabellaHtml(logs.olio.filter(inMonth));
+  }
   if(kind==="noco"){
     return tbl(["Verbale","Data","Matrice/Oggetto","Descrizione","Azione correttiva","Verifica efficacia","Stato","Redatto da"],
       logs.noco.filter(inMonth).sort((a,b)=>a.data.localeCompare(b.data))
@@ -5802,6 +5905,7 @@ function printFascicolo(){
         <td>${momaNC.length? `<span class="bad">${momaNC.length} consegne con anomalie</span>`:`<span class="ok">tutte conformi</span>`}</td></tr>
       <tr><td>Agenti infestanti (COAI)</td><td>${coaiM.length}</td>
         <td>${coaiNC.length? `<span class="bad">${coaiNC.length} controlli con presenze</span>`:`<span class="ok">nessuna presenza rilevata</span>`}</td></tr>
+      <tr><td>Olio friggitrici (Mod. OF)</td><td>${logs.olio.filter(inMonth).length}</td><td>${logs.olio.filter(inMonth).length? `<span class="ok">sostituzioni registrate</span>`:"—"}</td></tr>
       <tr><td>Prodotti tracciati (P1)</td><td>${logs.produzione.filter(p=>!p.esaurito).length} attivi</td>
         <td>${lottiStimati? `${lottiStimati} con lotto derivato dal DDT`:`<span class="ok">tutti con lotto di fornitura</span>`}</td></tr>
       <tr><td>Non conformità (NOCO)</td><td>${nocoM.length}</td>
@@ -5817,6 +5921,7 @@ function printFascicolo(){
     ["Articoli e tracciabilità lotti (P1)","produzione"],
     ["Schede di produzione e composizioni","ricette"],
     ["Controllo agenti infestanti (COAI)","coai"],
+    ["Scheda monitoraggio friggitrici (Mod. OF)","olio"],
     ["Verbali di non conformità (NOCO)","noco"]
   ].map(([titolo,kind])=>`<div style="page-break-before:always;"><h1 style="font-size:15px;margin:0 0 10px 0;">${titolo}</h1>${schedaBody(kind)}</div>`).join("");
 
@@ -6028,7 +6133,7 @@ async function migraDati(){
   toast("Copia in corso...");
   try{
     await DB.set("config", JSON.stringify(config), true);
-    for(const k of ["temperature","sanificazione","moma","coai","noco","produzione","composizioni","ordini"]){
+    for(const k of ["temperature","sanificazione","moma","coai","noco","produzione","composizioni","ordini","olio"]){
       await DB.set("log-"+k, JSON.stringify(logs[k]), true);
     }
     toast("✅ Registri copiati sul database");
@@ -6345,7 +6450,7 @@ function openOfflineInfo(){
   const elenco = Object.keys(q).map(k=>{
     const nomi = {
       "log-temperature":"Temperature", "log-sanificazione":"Sanificazione", "log-moma":"MOMA",
-      "log-coai":"Infestanti (COAI)", "log-noco":"Non conformità (NOCO)", "log-produzione":"Articoli/Lotti",
+      "log-coai":"Infestanti (COAI)", "log-olio":"Olio friggitrici", "log-noco":"Non conformità (NOCO)", "log-produzione":"Articoli/Lotti",
       "log-composizioni":"Schede di produzione/Composizioni", "config":"Configurazione schede/punti"
     };
     return `<div class="logrow"><div><div class="val">${nomi[k]||k}</div><div class="meta">In attesa dal ${fmtDate(new Date(q[k].ts).toISOString().slice(0,10))}</div></div></div>`;
@@ -6358,7 +6463,7 @@ function openOfflineInfo(){
     ${n>0? `<div class="rowbtns"><button class="btn block" onclick="flushPendingSync().then(()=>{closeSheet();toast('🔄 Sincronizzazione tentata');})">🔄 Riprova ora</button></div>`:""}
   `);
 }
-const APP_VERSION = "4.1";
+const APP_VERSION = "4.2";
 async function checkForNewVersion(silentReloadIfChanged){
   try{
     const url = location.href.split("?")[0].split("#")[0] + "?_v=" + Date.now();
